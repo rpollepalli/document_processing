@@ -38,7 +38,7 @@ CREATE INDEX idx_doc_desc_type_domain ON pdf_document_descriptions(document_type
 
 ## Python Pipeline
 
-`pipeline.py` runs the full workflow: sample text from a PDF, prompt a local LLM for structured JSON metadata, and upsert the result into the `pdf_document_descriptions` table.
+`doc_description_extractor.py` runs the full workflow: sample text from a PDF, prompt a local LLM for structured JSON metadata, and upsert the result into the `pdf_document_descriptions` table.
 
 ```python
 import fitz  # PyMuPDF
@@ -142,7 +142,7 @@ Document Sample:
 ## Usage Example
 
 ```python
-from pipeline import DocumentDescriptionPipeline
+from doc_description_extractor import DocumentDescriptionPipeline
 
 db_config = {
     "dbname": "your_db",
@@ -156,6 +156,24 @@ pipeline = DocumentDescriptionPipeline(db_config, model_path="meta-llama/Meta-Ll
 metadata = pipeline.process_and_save("doc_001", "path/to/document.pdf")
 print(metadata.model_dump_json(indent=2))
 ```
+
+## PDF Section Extractor
+
+`pdf_section_extractor.py` provides a layout-based sectioning heuristic. It scans a PDF, computes a dynamic baseline body font size, and detects candidate section headers using font size, bold/uppercase styling, and vertical spacing.
+
+```python
+from pdf_section_extractor import extract_sections_generic
+
+sections = extract_sections_generic(
+    "path/to/document.pdf",
+    doc_id="doc_001",
+    doc_type="contract"
+)
+for section in sections:
+    print(section["section_name"], section["page_number"])
+```
+
+This is useful for splitting a long document into logical chunks before passing specific sections to `DocumentDescriptionPipeline`.
 
 ## Column Descriptions
 
@@ -174,4 +192,4 @@ print(metadata.model_dump_json(indent=2))
 
 - `JSONB` requires PostgreSQL 9.4+.
 - The composite index on `(document_type, domain)` is optimal for filtering by type and domain together; consider a separate `GIN` index on `key_entities` if you plan to search inside it.
-- The prompt in `pipeline.py` uses the Meta-Llama-3 special-token format (`<|begin_of_text|>`, `<|start_header_id|>`, `<|end_header_id|>`, `<|eot_id|>`). Adjust it if you use a different model or tokenizer.
+- The prompt in `doc_description_extractor.py` uses the Meta-Llama-3 special-token format (`<|begin_of_text|>`, `<|start_header_id|>`, `<|end_header_id|>`, `<|eot_id|>`). Adjust it if you use a different model or tokenizer.
